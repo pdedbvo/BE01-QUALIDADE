@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checklist de Vistoria — Acompanhamento por Pavimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module">
+  /* ============ FIREBASE (sincronização em tempo real) ============ */
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBLbUOSXqS2eCQ1GQfqUxHxcr2A8wzhaio",
+    authDomain: "be01-qualidade.firebaseapp.com",
+    projectId: "be01-qualidade",
+    storageBucket: "be01-qualidade.firebasestorage.app",
+    messagingSenderId: "770263059166",
+    appId: "1:770263059166:web:a0079b92c74ec7f5ebd04f"
+  };
+
+  const firebaseApp = initializeApp(firebaseConfig);
+  const db = getFirestore(firebaseApp);
+  const docRef = doc(db, "inspections", "be-garden");
+
+  // Grava o estado inteiro do checklist no Firestore
+  window.__firebaseSave = async function(dataStr){
+    await setDoc(docRef, { value: dataStr, updatedAt: Date.now() });
+  };
+
+  // Escuta alterações em tempo real (feitas por qualquer pessoa)
+  window.__firebaseListen = function(callback){
+    onSnapshot(docRef, (snap)=>{
+      const raw = snap.exists() ? snap.data().value : null;
+      callback(raw);
+    }, (err)=>{
+      console.error('Erro ao sincronizar com o Firestore:', err);
+      const txt = document.getElementById('saveText');
+      if(txt) txt.textContent = "erro de sincronização";
+    });
+  };
+
+  // O script principal (no fim do body) já terá definido window.loadAll
+  // nesse ponto, pois scripts do tipo module sempre executam após o parsing.
+  if(window.loadAll){ window.loadAll(); }
+</script>
+<style>
+  :root{
+    --ink:#16243B;
+    --blueprint:#1C3A5E;
+    --blueprint-2:#234972;
+    --paper:#F6F4EE;
+    --paper-2:#EDEAE0;
+    --line:#C9CCD1;
+    --line-dark:#3C5470;
+    --orange:#FF5A1F;
+    --orange-dim:#FFE3D6;
+    --ok:#2F8B5C;
+    --ok-bg:#DFF1E6;
+    --warn:#C8841A;
+    --warn-bg:#FBEAD0;
+    --bad:#C23B3B;
+    --bad-bg:#F8DEDE;
+    --grey:#8A93A1;
+    --grey-bg:#E7E8EA;
+    --done:#2E6FCB;
+    --done-bg:#DEEAFB;
+    --brand:#3FA66B;
+    --brand-dark:#2C7E50;
+    --brand-bg:#E7F5ED;
+    --radius:3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    line-height:1.4;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  h1,h2,h3,.disp{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.01em;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--orange);
+    font-weight:600;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    background:#fff;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-position:-1px -1px;
+    color:var(--ink);
+    padding:20px 28px 18px;
+    border-bottom:4px solid var(--brand);
+  }
+  .header-top{
+    display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:14px;
+  }
+  .brand-row{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:30px; letter-spacing:.01em;
+    color:var(--brand-dark); text-transform:uppercase; line-height:1; white-space:nowrap;
+  }
+  .brand-mark span{color:var(--brand);}
+  .brand-divider{width:1px; height:28px; background:var(--line);}
+  header h1{
+    font-size:18px; margin:0; color:var(--ink); text-transform:uppercase; font-weight:600; letter-spacing:.02em;
+  }
+  .eyebrow.on-light{color:var(--brand-dark);}
+  .meta-bar{
+    display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; align-items:flex-end;
+  }
+  .meta-field{
+    display:flex; flex-direction:column; gap:3px;
+  }
+  .meta-field label{
+    font-size:9.5px; text-transform:uppercase; letter-spacing:.1em; color:#6B7686; font-family:'IBM Plex Mono',monospace;
+  }
+  .meta-field input{
+    background:#fff;
+    border:1px solid var(--line);
+    color:var(--ink);
+    padding:6px 9px;
+    border-radius:var(--radius);
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    min-width:170px;
+  }
+  .meta-field input::placeholder{color:#9AA3B0;}
+  .meta-field input:focus{outline:2px solid var(--brand); outline-offset:1px;}
+  .save-pill{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:#6B7686;
+    display:flex; align-items:center; gap:6px;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--brand); transition:background .2s;}
+  .dot.saving{background:var(--orange); animation:pulse 1s infinite;}
+  @keyframes pulse{50%{opacity:.3;}}
+  .header-actions{margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  .btn-pdf{
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:9px 14px; cursor:pointer; border:1px solid var(--brand-dark);
+    background:var(--brand-dark); color:#fff; display:inline-flex; align-items:center; gap:7px;
+  }
+  .btn-pdf:hover{background:var(--brand);}
+  .btn-pdf:disabled{opacity:.6; cursor:wait;}
+  .open-count{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:#6B7686; display:flex; align-items:center; gap:6px;
+  }
+
+  /* ---------- LAYOUT ---------- */
+  .wrap{max-width:1280px; margin:0 auto; padding:26px 28px 80px;}
+  .grid-top{
+    display:grid; grid-template-columns: 1.15fr 1.85fr; gap:20px; align-items:start;
+  }
+  @media (max-width:900px){ .grid-top{grid-template-columns:1fr;} }
+
+  /* ---------- TABS ---------- */
+  .tabs-bar{display:flex; gap:6px; margin-bottom:18px;}
+  .tab-btn{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+    padding:11px 20px; border:1px solid var(--line); border-bottom:none; background:var(--paper-2); color:#5A6473;
+    border-radius:var(--radius) var(--radius) 0 0; cursor:pointer; display:flex; align-items:center; gap:8px;
+  }
+  .tab-btn:hover{background:#fff;}
+  .tab-btn.active{background:#fff; color:var(--brand-dark); font-weight:700; box-shadow:inset 0 3px 0 var(--brand);}
+  .tab-badge{
+    font-size:10px; font-weight:700; background:var(--bad); color:#fff; padding:1px 7px; border-radius:8px; min-width:16px; text-align:center;
+  }
+  .tab-badge.zero{background:var(--grey);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  /* ---------- DASHBOARD CARDS ---------- */
+  .stats-row{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:18px;}
+  .stat-card{
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+    padding:12px 14px; position:relative; overflow:hidden;
+  }
+  .stat-card::before{
+    content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c,var(--grey));
+  }
+  .stat-num{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:30px; line-height:1;}
+  .stat-label{font-size:11px; color:#5A6473; margin-top:4px; text-transform:uppercase; letter-spacing:.04em;}
+  .progress-card{
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px 16px 14px; margin-bottom:18px;
+  }
+  .progress-card .top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .progress-track{height:10px; background:var(--grey-bg); border-radius:5px; overflow:hidden; display:flex;}
+  .progress-seg{height:100%;}
+
+  .panel{
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+  }
+  .panel-head{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 16px; border-bottom:1px solid var(--line); background:var(--paper-2);
+  }
+  .panel-head h2{margin:0; font-size:18px; text-transform:uppercase;}
+  .panel-body{padding:14px 16px;}
+
+  /* ---------- ELEVATION ---------- */
+  .elevation{display:flex; flex-direction:column-reverse; gap:3px;}
+  .floor-row{
+    display:grid; grid-template-columns:65px 1fr 54px; align-items:center; gap:8px;
+    cursor:pointer; padding:3px 4px; border-radius:var(--radius);
+  }
+  .floor-row:hover{background:var(--paper-2);}
+  .floor-row.active{background:var(--orange-dim); outline:1px solid var(--orange);}
+  .floor-num{
+    font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:11px; color:var(--blueprint); text-align:right;
+    white-space:nowrap; overflow:hidden; text-transform:uppercase;
+  }
+  .floor-bar{
+    height:16px; background:var(--grey-bg); border-radius:2px; overflow:hidden; display:flex; border:1px solid var(--line);
+  }
+  .floor-bar span{height:100%;}
+  .floor-pct{font-family:'IBM Plex Mono',monospace; font-size:11px; color:#5A6473; text-align:right;}
+  .gap-row{
+    height:9px; display:flex; align-items:center; gap:6px; padding-left:65px;
+  }
+  .gap-row span{
+    font-family:'IBM Plex Mono',monospace; font-size:9px; color:#A6AEBA; letter-spacing:.06em;
+  }
+  .gap-row::before, .gap-row::after{content:""; flex:1; border-top:1px dashed var(--line);}
+
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:11.5px; color:#5A6473;}
+  .legend-sw{width:10px; height:10px; border-radius:2px;}
+
+  /* ---------- FLOOR DETAIL ---------- */
+  .floor-title-row{display:flex; align-items:baseline; gap:10px;}
+  .floor-title-row .disp{font-size:22px;}
+  .floor-sub{font-size:12px; color:#5A6473;}
+
+  .apt-list{display:flex; flex-direction:column; gap:10px; margin-top:10px;}
+  .apt-card{border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;}
+  .apt-card-head{
+    display:flex; align-items:center; gap:10px; padding:9px 12px;
+    background:var(--paper-2); cursor:pointer; user-select:none;
+  }
+  .apt-code{font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13.5px; min-width:84px;}
+  .apt-status-badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600;
+    padding:3px 9px; border-radius:11px;
+  }
+  .status-badge-dot{width:7px; height:7px; border-radius:50%; display:inline-block;}
+  .apt-issue-count{font-size:11px; color:#5A6473; font-family:'IBM Plex Mono',monospace;}
+  .apt-card-head .spacer{flex:1;}
+  .chev{font-size:11px; color:#8A93A1; transition:transform .15s;}
+  .apt-card.collapsed .chev{transform:rotate(-90deg);}
+  .apt-card.collapsed .apt-card-body{display:none;}
+
+  .apt-card-body{padding:12px; border-top:1px solid var(--line); background:#fff;}
+
+  .btn{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:7px 12px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--ink);
+  }
+  .btn:hover{background:var(--paper-2);}
+  .btn-ok{border-color:var(--ok); color:var(--ok);}
+  .btn-ok:hover{background:var(--ok-bg);}
+  .btn-add{background:var(--orange); color:#fff; border-color:var(--orange);}
+  .btn-add:hover{background:#E64E16;}
+
+  /* ---------- REGISTRATION FORM ---------- */
+  .apt-register{
+    border:1px solid var(--brand); border-radius:var(--radius); background:var(--brand-bg);
+    padding:12px; margin-bottom:14px;
+  }
+  .reg-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--brand-dark); font-weight:600; margin-bottom:8px; display:block;
+  }
+  .reg-grid{display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;}
+  .reg-desc{
+    flex:1; min-width:220px; min-height:54px; border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 9px; font-family:'Inter',sans-serif; font-size:13px; resize:vertical; background:#fff;
+  }
+  .reg-severity{
+    flex:0 0 150px; border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 9px; font-family:'Inter',sans-serif; font-size:13px; font-weight:600; cursor:pointer; background:#fff;
+    align-self:stretch;
+  }
+  .reg-select{
+    flex:1; min-width:180px; border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 9px; font-family:'Inter',sans-serif; font-size:13px; font-weight:600; cursor:pointer; background:#fff;
+  }
+  .reg-text-input{
+    flex:2; min-width:220px; border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 9px; font-family:'Inter',sans-serif; font-size:13px; background:#fff;
+  }
+  .reg-desc:focus, .reg-severity:focus, .reg-select:focus, .reg-text-input:focus{outline:2px solid var(--brand); outline-offset:0;}
+  .reg-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;}
+  .reg-photo-cell{display:flex; align-items:center; gap:8px;}
+  .reg-photo-cell .img-preview{width:54px; height:40px;}
+  .btn-register{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:9px 16px; cursor:pointer; border:1px solid var(--brand-dark);
+    background:var(--brand-dark); color:#fff; margin-left:auto;
+  }
+  .btn-register:hover{background:var(--brand);}
+  .btn-register:disabled{opacity:.4; cursor:not-allowed; background:var(--grey);}
+  .reg-conforme-row{margin-top:10px; padding-top:10px; border-top:1px dashed #BFE0CC;}
+  .btn-link-ok{
+    border:none; background:none; color:var(--ok); font-family:'IBM Plex Mono',monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:.04em; cursor:pointer; padding:0; text-decoration:underline;
+  }
+  .btn-link-ok:hover{color:#1E5E3D;}
+  .require-photo-hint{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--bad); width:100%; margin-top:8px;
+  }
+
+  /* ---------- APONTAMENTOS LIST ---------- */
+  .issues-wrap{display:flex; flex-direction:column; gap:10px;}
+  .issues-empty{
+    font-size:12px; color:#8A93A1; font-style:italic; padding:6px 2px;
+  }
+  .issue-card{
+    border:1px solid var(--line); border-radius:var(--radius); padding:11px; background:var(--paper);
+  }
+  .issue-card.is-done{border-color:var(--done); background:#FBFDFF;}
+  .issue-card-head{display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;}
+  .issue-id{
+    font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:12px; color:var(--blueprint);
+    background:var(--paper-2); padding:2px 7px; border-radius:10px;
+  }
+  .sev-badge{
+    font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:10px; font-family:'IBM Plex Mono',monospace;
+    text-transform:uppercase; letter-spacing:.03em;
+  }
+  .sev-atencao{background:var(--warn-bg); color:#8A5C0F;}
+  .sev-nao_conforme{background:var(--bad-bg); color:#8C2828;}
+  .done-badge{
+    display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; color:var(--done);
+    background:var(--done-bg); padding:3px 9px; border-radius:10px; font-family:'IBM Plex Mono',monospace;
+  }
+  .issue-card-head .spacer{flex:1;}
+  .remove-issue{
+    border:none; background:none; color:#B8BFC9; font-size:17px; cursor:pointer; line-height:1; padding:2px 4px;
+  }
+  .remove-issue:hover{color:var(--bad);}
+  .common-meta{font-size:11.5px; color:#5A6473; margin:-2px 0 9px; font-family:'IBM Plex Mono',monospace;}
+  .issue-desc-text{margin:0 0 10px; font-size:13px; color:var(--ink); white-space:pre-wrap;}
+  .issue-desc-text.empty{color:#A6AEBA; font-style:italic;}
+
+  .issue-photos{display:flex; gap:14px; flex-wrap:wrap; border-top:1px dashed var(--line); padding-top:10px; margin-bottom:10px;}
+  .photo-cell{display:flex; flex-direction:column; align-items:center; gap:5px;}
+  .photo-cell-label{font-family:'IBM Plex Mono',monospace; font-size:9px; color:#8A93A1; text-transform:uppercase; letter-spacing:.05em;}
+  .img-cell{display:flex; flex-direction:column; align-items:center; gap:5px;}
+  .img-preview{
+    width:96px; height:68px; object-fit:cover; border-radius:var(--radius); border:1px solid var(--line); display:none; background:var(--paper-2);
+  }
+  .img-preview.has-img{display:block; cursor:zoom-in;}
+  .img-preview.has-img:hover{outline:2px solid var(--brand); outline-offset:1px;}
+  .img-btn{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.04em;
+    background:var(--paper-2); border:1px solid var(--line); border-radius:var(--radius);
+    padding:4px 7px; cursor:pointer; color:var(--ink); width:100%;
+  }
+  .img-btn:hover{background:var(--line);}
+  .img-btn.final{border-color:var(--done); color:var(--done);}
+  .img-btn.final:hover{background:var(--done-bg);}
+
+  .issue-card-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .btn-done{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:7px 13px; cursor:pointer; border:1px solid var(--done); background:var(--done); color:#fff;
+  }
+  .btn-done:hover{background:#2257A3;}
+  .btn-undo{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:7px 13px; cursor:pointer; border:1px solid var(--line); background:#fff; color:#5A6473;
+  }
+  .btn-undo:hover{background:var(--paper-2);}
+  .btn-save-issue{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em;
+    border-radius:var(--radius); padding:7px 12px; cursor:pointer; border:1px solid var(--blueprint); background:var(--blueprint); color:#fff;
+  }
+  .btn-save-issue:hover{background:var(--blueprint-2);}
+  .save-confirm{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ok); opacity:0; transition:opacity .25s;}
+  .save-confirm.show{opacity:1;}
+
+  .apt-footer-actions{margin-top:10px; display:flex; gap:8px;}
+  .empty-floor{padding:40px 16px; text-align:center; color:#8A93A1;}
+  .empty-floor .disp{font-size:20px; color:var(--ink);}
+
+  footer{
+    text-align:center; padding:18px; font-size:11px; color:#8A93A1; font-family:'IBM Plex Mono',monospace;
+  }
+
+  /* ---------- LIGHTBOX ---------- */
+  .lightbox-overlay{
+    position:fixed; inset:0; background:rgba(10,14,22,.9); display:none;
+    align-items:center; justify-content:center; z-index:9999; padding:36px;
+  }
+  .lightbox-overlay.open{display:flex;}
+  .lightbox-img{
+    max-width:92vw; max-height:88vh; border-radius:4px; box-shadow:0 12px 48px rgba(0,0,0,.55);
+    cursor:default; background:#fff;
+  }
+  .lightbox-close{
+    position:fixed; top:20px; right:26px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.35);
+    color:#fff; width:38px; height:38px; border-radius:50%; font-size:17px; cursor:pointer; z-index:10000;
+    display:flex; align-items:center; justify-content:center; font-family:'Inter',sans-serif;
+  }
+  .lightbox-close:hover{background:rgba(255,255,255,.26);}
+  .lightbox-caption{
+    position:fixed; bottom:22px; left:0; right:0; text-align:center; color:#D6DBE3;
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.04em; z-index:10000; pointer-events:none;
+  }
+
+  ::-webkit-scrollbar{width:9px; height:9px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand-row">
+      <div class="brand-mark">BE <span>GARDEN</span></div>
+      <div class="brand-divider"></div>
+      <div>
+        <div class="eyebrow on-light">Acompanhamento de obra · pavimento a pavimento</div>
+        <h1>Checklist de Vistoria</h1>
+      </div>
+    </div>
+    <div class="save-pill"><span class="dot" id="saveDot"></span><span id="saveText">sincronizado</span></div>
+  </div>
+  <div class="meta-bar">
+    <div class="meta-field">
+      <label>Empreendimento</label>
+      <input type="text" id="metaBuilding" placeholder="Nome do empreendimento">
+    </div>
+    <div class="meta-field">
+      <label>Responsável</label>
+      <input type="text" id="metaResp" placeholder="Quem está vistoriando">
+    </div>
+    <div class="meta-field">
+      <label>Data</label>
+      <input type="date" id="metaDate">
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-pdf" id="pdfBtn" onclick="generateOpenReport()">📄 Gerar relatório PDF — apontamentos em aberto</button>
+    <span class="open-count" id="openCount">0 apontamentos em aberto</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tabs-bar">
+    <button class="tab-btn active" id="tabBtnUnits" onclick="switchTab('units')">
+      Vistoria de Unidades <span class="tab-badge zero" id="tabUnitsBadge">0</span>
+    </button>
+    <button class="tab-btn" id="tabBtnCommon" onclick="switchTab('common')">
+      Vistoria de Áreas Comuns <span class="tab-badge zero" id="tabCommonBadge">0</span>
+    </button>
+  </div>
+
+  <div class="tab-panel active" id="tabUnits">
+    <div class="grid-top">
+
+      <div>
+        <div class="stats-row" id="statsRow"></div>
+
+        <div class="progress-card">
+          <div class="top">
+            <span class="eyebrow">Progresso geral</span>
+            <span class="mono" id="progressLabel" style="font-size:12px;color:#5A6473;">0 / 0</span>
+          </div>
+          <div class="progress-track" id="progressTrack"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Edifício</h2>
+            <span class="eyebrow" id="floorCount">-- pavimentos</span>
+          </div>
+          <div class="panel-body">
+            <div class="elevation" id="elevation"></div>
+            <div class="legend">
+              <div class="legend-item"><span class="legend-sw" style="background:var(--ok);"></span>Conforme / Sem pendências</div>
+              <div class="legend-item"><span class="legend-sw" style="background:var(--warn);"></span>Atenção</div>
+              <div class="legend-item"><span class="legend-sw" style="background:var(--bad);"></span>Não conforme</div>
+              <div class="legend-item"><span class="legend-sw" style="background:var(--grey);"></span>Não vistoriado</div>
+            </div>
+            <p style="font-size:10.5px;color:#8A93A1;margin:10px 0 0;">A fachada gráfica e a barra de cada pavimento também contabilizam os apontamentos de áreas comuns integrados naquele andar.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="floor-title-row">
+            <h2 class="disp" id="floorTitle">Selecione um pavimento</h2>
+            <span class="floor-sub" id="floorSubtitle"></span>
+          </div>
+        </div>
+        <div class="panel-body" id="floorBody">
+          <div class="empty-floor">
+            <div class="disp">↑ Clique em um pavimento na fachada ao lado</div>
+            <p>As unidades ou o resumo daquele andar aparecerão aqui para preenchimento.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tabCommon">
+    <div class="panel" style="margin-bottom:18px;">
+      <div class="panel-head">
+        <h2>Registrar Apontamento — Área Comum</h2>
+        <span class="eyebrow" id="commonEyebrow">foto obrigatória</span>
+      </div>
+      <div class="panel-body">
+        <div class="apt-register" style="margin-bottom:0;">
+          <span class="reg-label">＋ Novo apontamento em área comum / manual</span>
+          <div class="reg-grid">
+            <select class="reg-select" id="commonFloor"></select>
+            <input type="text" class="reg-text-input" id="commonLocation" placeholder="Ambiente/local (ex: Hall do elevador, Escadaria, Garagem G1, Fachada, Barrilete)">
+          </div>
+          <div class="reg-grid" style="margin-top:10px;">
+            <textarea class="reg-desc" id="commonDesc" placeholder="Descreva o problema encontrado..."></textarea>
+            <select class="reg-severity" id="commonSeverity">
+              <option value="atencao">Atenção</option>
+              <option value="nao_conforme">Não conforme</option>
+            </select>
+          </div>
+          <div class="reg-actions">
+            <div class="reg-photo-cell">
+              <img class="img-preview" id="commonImgPreview" src="" onclick="this.classList.contains('has-img') && openLightbox(this.src,'Foto do problema (pendente de registro)')">
+              <input type="file" accept="image/*" id="commonFile" style="display:none;" onchange="handleCommonRegImage(this)">
+              <button class="img-btn" onclick="document.getElementById('commonFile').click()">+ foto do problema (obrigatória)</button>
+            </div>
+            <button class="btn-register" id="commonRegisterBtn" onclick="registerCommonIssue()" disabled>Registrar apontamento</button>
+          </div>
+          <div class="require-photo-hint" id="commonPhotoHint">A foto do problema é estritamente obrigatória para conseguir registrar um apontamento de área comum.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Apontamentos Registrados — Áreas Comuns</h2>
+        <span class="eyebrow" id="commonListCount">0 registros</span>
+      </div>
+      <div class="panel-body">
+        <div class="issues-wrap" id="commonIssuesList"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>checklist de vistoria · dados salvos automaticamente no navegador</footer>
+
+<div class="lightbox-overlay" id="lightboxOverlay" onclick="closeLightbox(event)">
+  <button class="lightbox-close" onclick="closeLightbox(event)" title="Fechar (Esc)">✕</button>
+  <img class="lightbox-img" id="lightboxImg" src="" onclick="event.stopPropagation()">
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+</div>
+
+<script>
+/* ============ BASE DE MAPEA-MENTO DO EDIFÍCIO ============ */
+// Dicionário mapeando os pavimentos com ou sem unidades internas tipo apartamento.
+const FLOORS = {
+  "barrilete": [],
+  "22": [],
+  "21": ["2101","2102","2103","2104","2105","2106","2107","2108"],
+  "20": ["2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016"],
+  "19": ["1901","1902","1903","1904","1905","1906","1907","1908","1909","1910","1911","1912","1913","1914","1915","1916"],
+  "18": ["1801","1802","1803","1804","1805","1806","1807","1808","1809","1810","1811","1812","1813","1814","1815","1816"],
+  "17": ["1703","1704","1705","1706","1707","1708","1709","1710","1711","1712","1713","1714","1715","1716"],
+  "16": ["1603","1604","1605","1606","1607","1608","1609","1610","1611","1612","1613","1614","1615","1616"],
+  "15": ["1501","1502","1503","1504","1505","1506","1507","1508","1509","1510","1511","1512","1513","1514","1515","1516"],
+  "14": ["1401","1402","1403","1404","1405","1406","1407","1408","1409","1410","1411","1412","1413","1414"],
+  "13": ["1301","1302","1303","1304","1305","1306","1307","1308","1309","1310","1311","1312","1313","1314"],
+  "12": ["1201","1202","1203","1204","1205","1206","1207","1208","1209","1210","1211","1212","1213","1214","1215","1216"],
+  "11": ["1101","1102","1103","1104","1105","1106","1109","1110","1111","1112","1113","1114","1115","1116"],
+  "10": ["1001","1002","1003","1004","1005","1006","1009","1010","1011","1012","1013","1014","1015","1016"],
+  "9":  ["0901","0902","0903","0904","0905","0906","0907","0908","0909","0910","0911","0912","0913","0914","0915","0916"],
+  "8":  [],
+  "7":  ["0701","0702","0703","0704","0705","0706","0707","0708","0709","0710","0711","0712","0713","0714","0715","0716"],
+  "6":  ["0601","0602","0603","0604","0605","0606","0607","0608","0611","0612","0613","0614","0615","0616"],
+  "5":  ["0501","0502","0503","0504","0505","0506","0507","0508","0511","0512","0513","0514","0515","0516"],
+  "4":  ["0401","0402","0403","0404","0405","0406","0407","0408","0409","0410","0411","0412","0413","0414","0415","0416"],
+  "3":  ["0301","0302","0303","0304","0305","0306","0307","0308","0309","0310","0311","0312","0313","0314","0315","0316"],
+  "2":  [],
+  "1":  [],
+  "térreo": [],
+  "subsolo 1": [],
+  "subsolo 2": [],
+  "subsolo 3": []
+};
+
+// Ordem estrita de renderização visual de cima para baixo (Fachada Elevação)
+const ALL_FLOOR_SLOTS = [
+  "barrilete", "22", "21", "20", "19", "18", "17", "16", "15", "14", "13", "12", "11", "10", 
+  "9", "8", "7", "6", "5", "4", "3", "2", "1", "térreo", "subsolo 1", "subsolo 2", "subsolo 3"
+];
+
+const STATUS = {
+  "conforme":      {label:"Conforme",        color:"var(--ok)",   bg:"var(--ok-bg)",   text:"#1E5E3D"},
+  "atencao":       {label:"Atenção",         color:"var(--warn)", bg:"var(--warn-bg)", text:"#8A5C0F"},
+  "nao_conforme":  {label:"Não conforme",    color:"var(--bad)",  bg:"var(--bad-bg)",  text:"#8C2828"},
+  "nao_vistoriado":{label:"Não vistoriado",  color:"var(--grey)", bg:"var(--grey-bg)", text:"#5A6473"}
+};
+const STATUS_ORDER = ["conforme","atencao","nao_conforme","nao_vistoriado"];
+const SEV_LABEL = {"atencao":"Atenção","nao_conforme":"Não conforme"};
+
+/* ============ ESTADO GLOBAL ============ */
+let DATA = { meta:{building:"",resp:"",date:""}, apartments:{}, commonAreas:[], commonSeq:0 };
+let currentFloor = null;
+let saveTimer = null;
+let collapsedSet = new Set();
+let pendingReg = {}; 
+let pendingCommon = {floor:'barrilete', location:'', severity:'atencao', desc:'', img:null};
+
+function formatFloorDisplay(f) {
+  if (isNaN(f)) return f; 
+  return `${f}° pav`;
+}
+
+function blankApt(){ return {visited:false, issueSeq:0, issues:[], updatedAt:null}; }
+function getApt(code){
+  if(!DATA.apartments[code]) return blankApt();
+  return DATA.apartments[code];
+}
+function ensureApt(code){
+  if(!DATA.apartments[code]) DATA.apartments[code] = blankApt();
+  return DATA.apartments[code];
+}
+function deriveStatus(apt){
+  if(!apt.visited) return "nao_vistoriado";
+  if(!apt.issues || apt.issues.length===0) return "conforme";
+  if(apt.issues.some(i=>i.severity==="nao_conforme")) return "nao_conforme";
+  return "atencao";
+}
+
+function migrate(){
+  for(const code in DATA.apartments){
+    const apt = DATA.apartments[code];
+    if(apt && apt.issues===undefined && apt.status!==undefined){
+      const visited = apt.status !== "nao_vistoriado";
+      const issues = [];
+      if(visited && (apt.status==="atencao" || apt.status==="nao_conforme") && (apt.desc || apt.img)){
+        issues.push({id:cryptoId(), num:1, severity:apt.status, desc:apt.desc||"", img:apt.img||null, completed:false, resultImg:null, completedAt:null, createdAt:apt.updatedAt||new Date().toISOString()});
+      }
+      DATA.apartments[code] = {visited, issueSeq:issues.length, issues, updatedAt:apt.updatedAt||null};
+    }
+    if(apt && apt.issues!==undefined){
+      if(apt.issueSeq===undefined) apt.issueSeq = apt.issues.length;
+      apt.issues.forEach((iss, i)=>{
+        if(iss.num===undefined) iss.num = i+1;
+        if(iss.completed===undefined) iss.completed = false;
+        if(iss.resultImg===undefined) iss.resultImg = null;
+        if(iss.completedAt===undefined) iss.completedAt = null;
+      });
+    }
+  }
+  if(!Array.isArray(DATA.commonAreas)) DATA.commonAreas = [];
+  DATA.commonAreas.forEach((ci, i)=>{
+    if(ci.num===undefined) ci.num = i+1;
+    if(ci.completed===undefined) ci.completed = false;
+    if(ci.resultImg===undefined) ci.resultImg = null;
+    if(ci.completedAt===undefined) ci.completedAt = null;
+    if(ci.floor===undefined) ci.floor = ALL_FLOOR_SLOTS[0];
+    if(ci.location===undefined) ci.location = '';
+  });
+  if(DATA.commonSeq===undefined) DATA.commonSeq = DATA.commonAreas.length;
+}
+function cryptoId(){ return 'i'+Math.random().toString(36).slice(2,10); }
+
+function readAndCompressImage(file, callback){
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const maxW = 500; 
+      const scale = Math.min(1, maxW/img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width*scale;
+      canvas.height = img.height*scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      callback(canvas.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* ============ STORAGE (Firebase Firestore) ============ */
+let lastSentData = null; // usado para ignorar o "eco" da nossa própria gravação
+
+function applyIncomingData(raw){
+  try{
+    if(raw){
+      const parsed = JSON.parse(raw);
+      DATA = Object.assign({meta:{building:"",resp:"",date:""}, apartments:{}, commonAreas:[], commonSeq:0}, parsed);
+    }
+  }catch(e){}
+  migrate();
+  document.getElementById('metaBuilding').value = DATA.meta.building || "";
+  document.getElementById('metaResp').value = DATA.meta.resp || "";
+  document.getElementById('metaDate').value = DATA.meta.date || "";
+  renderAll();
+}
+
+function loadAll(){
+  pendingCommon.floor = ALL_FLOOR_SLOTS[0];
+  window.__firebaseListen((raw)=>{
+    // Se os dados recebidos são idênticos ao que acabamos de enviar, é o
+    // eco da nossa própria gravação — a tela já está atualizada, então
+    // pulamos o re-render (evita resetar o cursor em campos de texto).
+    if(raw === lastSentData) return;
+    applyIncomingData(raw);
+    const txt = document.getElementById('saveText');
+    if(txt) txt.textContent = "sincronizado";
+  });
+}
+window.loadAll = loadAll;
+
+function scheduleSave(immediate){
+  const dot = document.getElementById('saveDot');
+  const txt = document.getElementById('saveText');
+  dot.classList.add('saving'); txt.textContent = "salvando...";
+  clearTimeout(saveTimer);
+  const doSave = async ()=>{
+    try{
+      const serialized = JSON.stringify(DATA);
+      lastSentData = serialized;
+      await window.__firebaseSave(serialized);
+      dot.classList.remove('saving'); txt.textContent = "sincronizado";
+    }catch(e){
+      txt.textContent = "erro ao salvar";
+      console.error('Erro ao salvar no Firestore:', e);
+    }
+  };
+  if(immediate){ doSave(); } else { saveTimer = setTimeout(doSave, 500); }
+}
+
+/* ============ TABS ============ */
+function switchTab(name){
+  document.getElementById('tabUnits').classList.toggle('active', name==='units');
+  document.getElementById('tabCommon').classList.toggle('active', name==='common');
+  document.getElementById('tabBtnUnits').classList.toggle('active', name==='units');
+  document.getElementById('tabBtnCommon').classList.toggle('active', name==='common');
+}
+window.switchTab = switchTab;
+
+/* ============ CALCULOS E RENDERS ============ */
+function computeCounts(){
+  const counts = {conforme:0, atencao:0, nao_conforme:0, nao_vistoriado:0};
+  let total = 0;
+  for(const f of ALL_FLOOR_SLOTS){
+    const codes = FLOORS[f] || [];
+    for(const code of codes){
+      total++;
+      const st = deriveStatus(getApt(code));
+      counts[st] = (counts[st]||0) + 1;
+    }
+  }
+  return {counts, total};
+}
+
+function renderStats(){
+  const {counts, total} = computeCounts();
+  const cards = [
+    {key:"conforme", label:"Conforme", c:"var(--ok)"},
+    {key:"atencao", label:"Atenção", c:"var(--warn)"},
+    {key:"nao_conforme", label:"Não conforme", c:"var(--bad)"},
+    {key:"nao_vistoriado", label:"Não vistoriado", c:"var(--grey)"}
+  ];
+  document.getElementById('statsRow').innerHTML = cards.map(c=>`
+    <div class="stat-card" style="--c:${c.c};">
+      <div class="stat-num">${counts[c.key]}</div>
+      <div class="stat-label">${c.label}</div>
+    </div>
+  `).join('');
+
+  const done = counts.conforme + counts.atencao + counts.nao_conforme;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  document.getElementById('progressLabel').textContent = `${done} / ${total} unidades vistoriadas · ${pct}%`;
+  const track = document.getElementById('progressTrack');
+  track.innerHTML = STATUS_ORDER.filter(s=>s!=="nao_vistoriado").map(s=>{
+    const w = total ? (counts[s]/total*100) : 0;
+    return `<div class="progress-seg" style="width:${w}%;background:${STATUS[s].color};"></div>`;
+  }).join('') + `<div class="progress-seg" style="width:${total?(counts.nao_vistoriado/total*100):100}%;background:var(--grey-bg);"></div>`;
+  renderHeaderCounts();
+}
+
+function renderHeaderCounts(){
+  const openUnits = getOpenIssues().length;
+  const openCommon = getOpenCommonAreaIssues().length;
+  const total = openUnits + openCommon;
+  const el = document.getElementById('openCount');
+  if(el) el.textContent = `${total} apontamento${total!==1?'s':''} em aberto (unidades: ${openUnits} · áreas comuns: ${openCommon})`;
+
+  const badgeU = document.getElementById('tabUnitsBadge');
+  if(badgeU){ badgeU.textContent = openUnits; badgeU.classList.toggle('zero', openUnits===0); }
+  const badgeC = document.getElementById('tabCommonBadge');
+  if(badgeC){ badgeC.textContent = openCommon; badgeC.classList.toggle('zero', openCommon===0); }
+}
+
+function getOpenIssues(){
+  const list = [];
+  for(const f of ALL_FLOOR_SLOTS){
+    const codes = FLOORS[f] || [];
+    for(const code of codes){
+      const apt = getApt(code);
+      apt.issues.filter(i=>!i.completed).forEach(issue=>{
+        list.push({floor:f, code, issue});
+      });
+    }
+  }
+  return list;
+}
+
+function getOpenCommonAreaIssues(){
+  return DATA.commonAreas.filter(ci=>!ci.completed);
+}
+
+function floorCounts(floorNum){
+  const codes = FLOORS[String(floorNum)] || [];
+  const counts = {conforme:0, atencao:0, nao_conforme:0, nao_vistoriado:0};
+  
+  codes.forEach(c=>{ counts[deriveStatus(getApt(c))]++; });
+  
+  let total = codes.length;
+  const commonHere = DATA.commonAreas.filter(ci=>String(ci.floor)===String(floorNum));
+  
+  if(codes.length === 0 && commonHere.length > 0) {
+    counts.nao_vistoriado = 0; 
+  }
+
+  commonHere.forEach(ci=>{
+    total++;
+    if(ci.completed) counts.conforme++;
+    else counts[ci.severity]++;
+  });
+
+  return {counts, total, commonCount:commonHere.length, baseAptsCount:codes.length};
+}
+
+function renderElevation(){
+  const el = document.getElementById('elevation');
+  let html = "";
+  
+  ALL_FLOOR_SLOTS.forEach(f=>{
+    const {counts, total, commonCount, baseAptsCount} = floorCounts(f);
+    
+    let pct = 0;
+    let segs = "";
+    
+    if (total > 0) {
+      const done = counts.conforme + counts.atencao + counts.nao_conforme;
+      pct = Math.round((done/total)*100);
+      segs = STATUS_ORDER.map(s=>{
+        const w = (counts[s]/total*100);
+        const color = s==="nao_vistoriado" ? "var(--grey-bg)" : STATUS[s].color;
+        return w>0 ? `<span style="width:${w}%;background:${color};"></span>` : "";
+      }).join('');
+    } else {
+      pct = 0;
+      segs = `<span style="width:100%;background:var(--grey-bg);"></span>`;
+    }
+
+    const active = (currentFloor===f) ? "active" : "";
+    const displayLabel = formatFloorDisplay(f);
+    
+    html += `
+      <div class="floor-row ${active}" data-floor="${f}" onclick="selectFloor('${f}')">
+        <div class="floor-num" title="${displayLabel}">${displayLabel}</div>
+        <div class="floor-bar">${segs}</div>
+        <div class="floor-pct">${pct}%</div>
+      </div>`;
+  });
+  
+  el.innerHTML = html;
+  
+  const totalUnitsCalculated = Object.values(FLOORS).reduce((a,b)=>a+b.length,0);
+  document.getElementById('floorCount').textContent = `${ALL_FLOOR_SLOTS.length} pavimentos · ${totalUnitsCalculated} unidades`;
+}
+
+function selectFloor(f){
+  currentFloor = f;
+  renderElevation();
+  renderFloorDetail();
+}
+window.selectFloor = selectFloor;
+
+function floorSubtitleText(f){
+  const codes = FLOORS[String(f)] || [];
+  const {counts, commonCount, baseAptsCount} = floorCounts(f);
+  return `${baseAptsCount} unidades · ${counts.conforme} conforme · ${counts.atencao} atenção · ${counts.nao_conforme} não conforme${commonCount ? ` · ${commonCount} na área comum` : ''}`;
+}
+
+function renderFloorDetail(){
+  const body = document.getElementById('floorBody');
+  if(currentFloor===null){
+    body.innerHTML = `
+      <div class="empty-floor">
+        <div class="disp">↑ Clique em um pavimento na fachada ao lado</div>
+        <p>As unidades ou o resumo daquele andar aparecerão aqui para preenchimento.</p>
+      </div>`;
+    return;
+  }
+  
+  const codes = FLOORS[String(currentFloor)] || [];
+  document.getElementById('floorTitle').textContent = formatFloorDisplay(currentFloor);
+  document.getElementById('floorSubtitle').textContent = floorSubtitleText(currentFloor);
+
+  if(codes.length === 0) {
+    const commonHere = DATA.commonAreas.filter(ci=>String(ci.floor)===String(currentFloor));
+    body.innerHTML = `
+      <div class="empty-floor" style="padding: 20px 10px;">
+        <div class="disp" style="font-size:16px; color:var(--blueprint)">Pavimento Técnico / Sem Apartamentos</div>
+        <p style="margin-bottom:15px;">Este andar não possui unidades residenciais cadastradas. Registre ou gerencie apontamentos dele através da aba de <strong>Áreas Comuns</strong>.</p>
+        <div style="text-align:left; max-width:500px; margin: 0 auto;">
+           <span class="reg-label" style="margin-bottom:6px;">Registros ativos deste andar (${commonHere.length}):</span>
+           <div class="issues-wrap">
+             ${commonHere.length === 0 ? '<div class="issues-empty">Nenhum apontamento neste pavimento técnico.</div>' : ''}
+           </div>
+        </div>
+      </div>`;
+      if(commonHere.length > 0) {
+        const wrap = body.querySelector('.issues-wrap');
+        commonHere.forEach(ci => {
+          wrap.appendChild(buildCommonIssueCard(ci, true));
+        });
+      }
+    return;
+  }
+
+  body.innerHTML = `<div class="apt-list" id="aptList"></div>`;
+  const list = document.getElementById('aptList');
+  codes.forEach(code=>{
+    list.appendChild(buildAptCard(code));
+  });
+}
+
+function buildAptCard(code){
+  const apt = getApt(code);
+  const st = deriveStatus(apt);
+  const collapsed = collapsedSet.has(code);
+  const card = document.createElement('div');
+  card.className = 'apt-card' + (collapsed ? ' collapsed' : '');
+  card.id = 'card_'+code;
+
+  const openCount = apt.issues.filter(i=>!i.completed).length;
+  const doneCount = apt.issues.length - openCount;
+  const issueCountLabel = apt.issues.length
+    ? `${apt.issues.length} apontamento${apt.issues.length>1?'s':''}${doneCount?` · ${doneCount} concluído`:''}`
+    : (apt.visited ? 'sem apontamentos' : 'pendente');
+
+  const reg = pendingReg[code] || {};
+
+  card.innerHTML = `
+    <div class="apt-card-head" onclick="toggleCard('${code}')">
+      <span class="apt-code">Ap. ${code}</span>
+      <span class="apt-status-badge" style="background:${STATUS[st].bg};color:${STATUS[st].text};">
+        <span class="status-badge-dot" style="background:${STATUS[st].color};"></span>${STATUS[st].label}
+      </span>
+      <span class="apt-issue-count">${issueCountLabel}</span>
+      <span class="spacer"></span>
+      <span class="chev">▾</span>
+    </div>
+    <div class="apt-card-body">
+
+      <div class="apt-register">
+        <span class="reg-label">＋ Registrar Direto (Foto e Descrição por item)</span>
+        <div class="reg-grid">
+          <textarea class="reg-desc" id="regDesc_${code}" placeholder="Descreva de forma clara o problema encontrado...">${reg.desc||''}</textarea>
+          <select class="reg-severity" id="regSeverity_${code}">
+            <option value="atencao" ${(reg.severity||'atencao')==='atencao'?'selected':''}>Atenção</option>
+            <option value="nao_conforme" ${reg.severity==='nao_conforme'?'selected':''}>Não conforme</option>
+          </select>
+        </div>
+        <div class="reg-actions">
+          <div class="reg-photo-cell">
+            <img class="img-preview ${reg.img?'has-img':''}" id="regImgPreview_${code}" src="${reg.img||''}" onclick="this.classList.contains('has-img') && openLightbox(this.src,'Unidade ${code} · Problema pendente')">
+            <input type="file" accept="image/*" id="regFile_${code}" style="display:none;" onchange="handleRegImage('${code}', this)">
+            <button class="img-btn" onclick="document.getElementById('regFile_${code}').click()">${reg.img?'trocar foto':'+ foto do problema'}</button>
+          </div>
+          <button class="btn-register" onclick="registerIssue('${code}')">Registrar apontamento</button>
+        </div>
+        ${apt.issues.length===0 ? `
+          <div class="reg-conforme-row">
+            <button class="btn-link-ok" onclick="markConforme('${code}')">✓ Validar unidade inteira como Conforme</button>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="issues-wrap" id="issues_${code}"></div>
+
+      ${apt.visited && apt.issues.length===0 ? `
+        <div class="apt-footer-actions">
+          <button class="btn" onclick="resetApt('${code}')">desfazer vistoria</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  const wrap = card.querySelector(`#issues_${code}`);
+  if(apt.issues.length===0){
+    wrap.innerHTML = `<div class="issues-empty">Nenhum apontamento aberto nesta unidade.</div>`;
+  } else {
+    apt.issues.forEach((issue)=>{
+      wrap.appendChild(buildIssueCard(code, issue));
+    });
+  }
+
+  const descEl = card.querySelector(`#regDesc_${code}`);
+  const sevEl = card.querySelector(`#regSeverity_${code}`);
+  descEl.addEventListener('input', (e)=>{
+    pendingReg[code] = pendingReg[code] || {};
+    pendingReg[code].desc = e.target.value;
+  });
+  sevEl.addEventListener('change', (e)=>{
+    pendingReg[code] = pendingReg[code] || {};
+    pendingReg[code].severity = e.target.value;
+  });
+
+  return card;
+}
+
+function buildIssueCard(code, issue){
+  const card = document.createElement('div');
+  card.className = 'issue-card' + (issue.completed ? ' is-done' : '');
+  card.id = 'issuecard_'+issue.id;
+
+  const descText = issue.desc && issue.desc.trim() ? escapeHtml(issue.desc.trim()) : '(sem descrição)';
+  const descClass = issue.desc && issue.desc.trim() ? '' : 'empty';
+
+  card.innerHTML = `
+    <div class="issue-card-head">
+      <span class="issue-id">#${issue.num}</span>
+      <span class="sev-badge sev-${issue.severity}">${SEV_LABEL[issue.severity]}</span>
+      ${issue.completed ? `<span class="done-badge">✓ resolvido</span>` : ''}
+      <span class="spacer"></span>
+      <button class="remove-issue" title="Excluir item" onclick="removeIssue('${code}','${issue.id}')">×</button>
+    </div>
+    <p class="issue-desc-text ${descClass}">${descText}</p>
+    <div class="issue-photos">
+      <div class="photo-cell">
+        <span class="photo-cell-label">Constatação do problema</span>
+        <div class="img-cell">
+          <img class="img-preview ${issue.img?'has-img':''}" id="img_${issue.id}" src="${issue.img||''}" onclick="this.classList.contains('has-img') && openLightbox(this.src,'Unidade ${code} · Item #${issue.num}')">
+          <input type="file" accept="image/*" id="file_${issue.id}" style="display:none;" onchange="handleImage('${code}','${issue.id}', this)">
+          <button class="img-btn" onclick="document.getElementById('file_${issue.id}').click()">${issue.img?'trocar':'+ foto'}</button>
+        </div>
+      </div>
+      <div class="photo-cell">
+        <span class="photo-cell-label">Evidência de Resolução</span>
+        <div class="img-cell">
+          <img class="img-preview ${issue.resultImg?'has-img':''}" id="imgResult_${issue.id}" src="${issue.resultImg||''}" onclick="this.classList.contains('has-img') && openLightbox(this.src,'Unidade ${code} · Solução #${issue.num}')">
+          <input type="file" accept="image/*" id="fileResult_${issue.id}" style="display:none;" onchange="handleResultImage('${code}','${issue.id}', this, false)">
+          <button class="img-btn final" onclick="document.getElementById('fileResult_${issue.id}').click()">${issue.resultImg?'trocar':'+ anexar foto'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="issue-card-actions">
+      ${issue.completed
+        ? `<button class="btn-undo" onclick="toggleDone('${code}','${issue.id}', false)">↺ reabrir apontamento</button>`
+        : `<button class="btn-done" onclick="requestComplete('${code}','${issue.id}')">✔ Marcar como feito (exige foto)</button>`
+      }
+      <button class="btn-save-issue" onclick="saveIssueNow('${code}','${issue.id}')">💾 Salvar</button>
+      <span class="save-confirm" id="saveConfirm_${issue.id}">salvo ✓</span>
+    </div>
+  `;
+  return card;
+}
+
+/* ============ HANDLERS E OPERAÇÕES DA UI ============ */
+function handleRegImage(code, input){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    pendingReg[code] = pendingReg[code] || {};
+    pendingReg[code].img = dataUrl;
+    const preview = document.getElementById('regImgPreview_'+code);
+    if(preview){ preview.src = dataUrl; preview.classList.add('has-img'); }
+    const btn = preview ? preview.parentElement.querySelector('.img-btn') : null;
+    if(btn) btn.textContent = 'trocar foto';
+  });
+}
+window.handleRegImage = handleRegImage;
+
+function registerIssue(code){
+  const descEl = document.getElementById('regDesc_'+code);
+  const sevEl = document.getElementById('regSeverity_'+code);
+  const desc = descEl.value.trim();
+  const severity = sevEl.value;
+  const reg = pendingReg[code] || {};
+  const img = reg.img || null;
+
+  if(!desc){
+    alert('Insira uma descrição explicativa antes de salvar o apontamento.');
+    return;
+  }
+
+  const apt = ensureApt(code);
+  apt.visited = true;
+  apt.issueSeq = (apt.issueSeq||0) + 1;
+  apt.issues.push({
+    id:cryptoId(), num:apt.issueSeq, severity, desc, img,
+    completed:false, resultImg:null, completedAt:null,
+    createdAt:new Date().toISOString()
+  });
+  touchApt(code);
+  delete pendingReg[code];
+  collapsedSet.delete(code);
+  rerenderCard(code);
+  renderStats(); renderElevation();
+  scheduleSave();
+}
+window.registerIssue = registerIssue;
+
+function touchApt(code){
+  const apt = ensureApt(code);
+  apt.updatedAt = new Date().toISOString();
+}
+
+function markConforme(code){
+  const apt = ensureApt(code);
+  apt.visited = true;
+  apt.issues = [];
+  touchApt(code);
+  rerenderCard(code);
+  renderStats(); renderElevation();
+  scheduleSave();
+}
+window.markConforme = markConforme;
+
+function resetApt(code){
+  delete DATA.apartments[code];
+  delete pendingReg[code];
+  rerenderCard(code);
+  renderStats(); renderElevation();
+  scheduleSave();
+}
+window.resetApt = resetApt;
+
+function removeIssue(code, issueId){
+  const apt = ensureApt(code);
+  apt.issues = apt.issues.filter(i=>i.id!==issueId);
+  touchApt(code);
+  rerenderCard(code);
+  renderStats(); renderElevation();
+  scheduleSave();
+}
+window.removeIssue = removeIssue;
+
+function toggleCard(code){
+  if(collapsedSet.has(code)) collapsedSet.delete(code); else collapsedSet.add(code);
+  document.getElementById('card_'+code).classList.toggle('collapsed');
+}
+window.toggleCard = toggleCard;
+
+function rerenderCard(code){
+  const old = document.getElementById('card_'+code);
+  if(!old) return;
+  const fresh = buildAptCard(code);
+  old.replaceWith(fresh);
+  const sub = document.getElementById('floorSubtitle');
+  if(currentFloor!==null) sub.textContent = floorSubtitleText(currentFloor);
+}
+
+function handleImage(code, issueId, input){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    const apt = ensureApt(code);
+    const issue = apt.issues.find(i=>i.id===issueId);
+    if(issue){ issue.img = dataUrl; }
+    touchApt(code);
+    rerenderCard(code);
+    scheduleSave();
+  });
+}
+window.handleImage = handleImage;
+
+function requestComplete(code, issueId){
+  const apt = getApt(code);
+  const issue = apt.issues.find(i=>i.id===issueId);
+  if(!issue) return;
+  if(issue.resultImg){
+    toggleDone(code, issueId, true);
+  } else {
+    alert('Por obrigatoriedade técnica de engenharia, anexe a foto do resultado final antes de concluir.');
+    const input = document.getElementById('fileResult_'+issueId);
+    if(input) input.click();
+  }
+}
+window.requestComplete = requestComplete;
+
+function handleResultImage(code, issueId, input, autoComplete){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    const apt = ensureApt(code);
+    const issue = apt.issues.find(i=>i.id===issueId);
+    if(issue){
+      issue.resultImg = dataUrl;
+      issue.completed = true;
+      issue.completedAt = new Date().toISOString();
+    }
+    touchApt(code);
+    rerenderCard(code);
+    renderStats(); renderElevation();
+    scheduleSave();
+  });
+}
+window.handleResultImage = handleResultImage;
+
+function toggleDone(code, issueId, checked){
+  const apt = ensureApt(code);
+  const issue = apt.issues.find(i=>i.id===issueId);
+  if(!issue) return;
+  issue.completed = checked;
+  issue.completedAt = checked ? new Date().toISOString() : null;
+  if(!checked) issue.resultImg = null; 
+  touchApt(code);
+  rerenderCard(code);
+  renderStats(); renderElevation();
+  scheduleSave();
+}
+window.toggleDone = toggleDone;
+
+function saveIssueNow(code, issueId){
+  touchApt(code);
+  scheduleSave(true);
+  const el = document.getElementById('saveConfirm_'+issueId);
+  if(el){
+    el.classList.add('show');
+    setTimeout(()=>el.classList.remove('show'), 1800);
+  }
+}
+window.saveIssueNow = saveIssueNow;
+
+/* ============ REGISTROS DE ÁREA COMUM ============ */
+function initCommonForm(){
+  const sel = document.getElementById('commonFloor');
+  if(!sel) return;
+  sel.innerHTML = ALL_FLOOR_SLOTS.map(f=>`<option value="${f}">${formatFloorDisplay(f)}</option>`).join('');
+  if(!pendingCommon.floor) pendingCommon.floor = ALL_FLOOR_SLOTS[0];
+  sel.value = pendingCommon.floor;
+}
+
+function renderCommonTab(){
+  initCommonForm();
+  document.getElementById('commonLocation').value = pendingCommon.location || '';
+  document.getElementById('commonDesc').value = pendingCommon.desc || '';
+  document.getElementById('commonSeverity').value = pendingCommon.severity || 'atencao';
+  const preview = document.getElementById('commonImgPreview');
+  if(pendingCommon.img){ preview.src = pendingCommon.img; preview.classList.add('has-img'); }
+  else { preview.src = ''; preview.classList.remove('has-img'); }
+  
+  const btnLabel = document.querySelector('#commonImgPreview')?.parentElement.querySelector('.img-btn');
+  if(btnLabel) btnLabel.textContent = pendingCommon.img ? 'trocar foto' : '+ foto do problema (obrigatória)';
+  updateCommonRegisterButtonState();
+
+  const list = document.getElementById('commonIssuesList');
+  list.innerHTML = '';
+  if(DATA.commonAreas.length===0){
+    list.innerHTML = `<div class="issues-empty">Nenhum registro de área comum efetuado.</div>`;
+  } else {
+    DATA.commonAreas.forEach(ci=> list.appendChild(buildCommonIssueCard(ci, false)));
+  }
+  document.getElementById('commonListCount').textContent = `${DATA.commonAreas.length} registro${DATA.commonAreas.length!==1?'s':''}`;
+}
+
+function updateCommonRegisterButtonState(){
+  const btn = document.getElementById('commonRegisterBtn');
+  const hint = document.getElementById('commonPhotoHint');
+  const hasPhoto = !!pendingCommon.img;
+  if(btn) btn.disabled = !hasPhoto;
+  if(hint) hint.style.display = hasPhoto ? 'none' : 'block';
+}
+
+function handleCommonRegImage(input){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    pendingCommon.img = dataUrl;
+    const preview = document.getElementById('commonImgPreview');
+    preview.src = dataUrl; preview.classList.add('has-img');
+    const btn = preview.parentElement.querySelector('.img-btn');
+    if(btn) btn.textContent = 'trocar foto';
+    updateCommonRegisterButtonState();
+  });
+}
+window.handleCommonRegImage = handleCommonRegImage;
+
+function registerCommonIssue(){
+  if(!pendingCommon.img){
+    alert('Impossível registrar. A inserção da imagem comprobatória inicial é obrigatória.');
+    return;
+  }
+  const floor = pendingCommon.floor || ALL_FLOOR_SLOTS[0];
+  const location = (pendingCommon.location||'').trim();
+  const desc = (pendingCommon.desc||'').trim();
+  const severity = pendingCommon.severity || 'atencao';
+  
+  if(!location){
+    alert('Descreva o local/ambiente específico (ex: Hall do 12° Andar, Casa de Máquinas).');
+    return;
+  }
+
+  DATA.commonSeq = (DATA.commonSeq||0) + 1;
+  DATA.commonAreas.push({
+    id:cryptoId(), num:DATA.commonSeq, floor, location, severity, desc, img:pendingCommon.img,
+    completed:false, resultImg:null, completedAt:null, createdAt:new Date().toISOString()
+  });
+
+  pendingCommon = {floor:floor, location:'', severity:'atencao', desc:'', img:null};
+  renderCommonTab();
+  renderStats(); renderElevation();
+  if(currentFloor!==null) renderFloorDetail();
+  scheduleSave();
+}
+window.registerCommonIssue = registerCommonIssue;
+
+function buildCommonIssueCard(ci, simplifiedView = false){
+  const card = document.createElement('div');
+  card.className = 'issue-card' + (ci.completed ? ' is-done' : '');
+  card.id = 'commonissue_'+ci.id;
+
+  const descText = ci.desc && ci.desc.trim() ? escapeHtml(ci.desc.trim()) : '(sem descrição)';
+  const descClass = ci.desc && ci.desc.trim() ? '' : 'empty';
+  const locLabel = escapeHtml(ci.location || 'Área comum');
+
+  card.innerHTML = `
+    <div class="issue-card-head">
+      <span class="issue-id">AC-${ci.num}</span>
+      <span class="sev-badge sev-${ci.severity}">${SEV_LABEL[ci.severity]}</span>
+      ${ci.completed ? `<span class="done-badge">✓ resolvido</span>` : ''}
+      <span class="spacer"></span>
+      <button class="remove-issue" title="Remover item" onclick="removeCommonIssue('${ci.id}')">×</button>
+    </div>
+    <div class="common-meta">${formatFloorDisplay(ci.floor)} · <strong>Loc:</strong> ${locLabel}</div>
+    <p class="issue-desc-text ${descClass}">${descText}</p>
+    <div class="issue-photos">
+      <div class="photo-cell">
+        <span class="photo-cell-label">Constatação</span>
+        <div class="img-cell">
+          <img class="img-preview ${ci.img?'has-img':''}" id="cimg_${ci.id}" src="${ci.img||''}" onclick="this.classList.contains('has-img') && openLightbox(this.src,'${locLabel} · Constatação')">
+          <input type="file" accept="image/*" id="cfile_${ci.id}" style="display:none;" onchange="handleCommonImage('${ci.id}', this)">
+          <button class="img-btn" onclick="document.getElementById('cfile_${ci.id}').click()">${ci.img?'trocar':'+ foto'}</button>
+        </div>
+      </div>
+      <div class="photo-cell">
+        <span class="photo-cell-label">Resolução</span>
+        <div class="img-cell">
+          <img class="img-preview ${ci.resultImg?'has-img':''}" id="cimgResult_${ci.id}" src="${ci.resultImg||''}" onclick="this.classList.contains('has-img') && openLightbox(this.src,'${locLabel} · Solução')">
+          <input type="file" accept="image/*" id="cfileResult_${ci.id}" style="display:none;" onchange="handleCommonResultImage('${ci.id}', this, false)">
+          <button class="img-btn final" onclick="document.getElementById('cfileResult_${ci.id}').click()">${ci.resultImg?'trocar':'+ foto'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="issue-card-actions">
+      ${ci.completed
+        ? `<button class="btn-undo" onclick="toggleCommonDone('${ci.id}', false)">↺ reabrir apontamento</button>`
+        : `<button class="btn-done" onclick="requestCompleteCommon('${ci.id}')">✔ Concluir com foto</button>`
+      }
+      <button class="btn-save-issue" onclick="saveCommonIssueNow('${ci.id}')">💾 Salvar</button>
+      <span class="save-confirm" id="csaveConfirm_${ci.id}">salvo ✓</span>
+    </div>
+  `;
+  return card;
+}
+
+function removeCommonIssue(id){
+  DATA.commonAreas = DATA.commonAreas.filter(i=>i.id!==id);
+  renderCommonTab();
+  renderStats(); renderElevation();
+  if(currentFloor!==null) renderFloorDetail();
+  scheduleSave();
+}
+window.removeCommonIssue = removeCommonIssue;
+
+function handleCommonImage(id, input){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    const ci = DATA.commonAreas.find(i=>i.id===id);
+    if(ci) ci.img = dataUrl;
+    renderCommonTab();
+    if(currentFloor!==null) renderFloorDetail();
+    scheduleSave();
+  });
+}
+window.handleCommonImage = handleCommonImage;
+
+function requestCompleteCommon(id){
+  const ci = DATA.commonAreas.find(i=>i.id===id);
+  if(!ci) return;
+  if(ci.resultImg){
+    toggleCommonDone(id, true);
+  } else {
+    alert('Anexe obrigatoriamente a foto da solução estrutural ou acabamento para fechar este item.');
+    const input = document.getElementById('cfileResult_'+id);
+    if(input) input.click();
+  }
+}
+window.requestCompleteCommon = requestCompleteCommon;
+
+function handleCommonResultImage(id, input, autoComplete){
+  const file = input.files[0];
+  if(!file) return;
+  readAndCompressImage(file, (dataUrl)=>{
+    const ci = DATA.commonAreas.find(i=>i.id===id);
+    if(ci){
+      ci.resultImg = dataUrl;
+      ci.completed = true;
+      ci.completedAt = new Date().toISOString();
+    }
+    renderCommonTab();
+    renderStats(); renderElevation();
+    if(currentFloor!==null) renderFloorDetail();
+    scheduleSave();
+  });
+}
+window.handleCommonResultImage = handleCommonResultImage;
+
+function toggleCommonDone(id, checked){
+  const ci = DATA.commonAreas.find(i=>i.id===id);
+  if(!ci) return;
+  ci.completed = checked;
+  ci.completedAt = checked ? new Date().toISOString() : null;
+  if(!checked) ci.resultImg = null;
+  renderCommonTab();
+  renderStats(); renderElevation();
+  if(currentFloor!==null) renderFloorDetail();
+  scheduleSave();
+}
+window.toggleCommonDone = toggleCommonDone;
+
+function saveCommonIssueNow(id){
+  scheduleSave(true);
+  const el = document.getElementById('csaveConfirm_'+id);
+  if(el){
+    el.classList.add('show');
+    setTimeout(()=>el.classList.remove('show'), 1800);
+  }
+}
+window.saveCommonIssueNow = saveCommonIssueNow;
+
+document.getElementById('commonFloor').addEventListener('change', (e)=>{ pendingCommon.floor = e.target.value; });
+document.getElementById('commonLocation').addEventListener('input', (e)=>{ pendingCommon.location = e.target.value; });
+document.getElementById('commonDesc').addEventListener('input', (e)=>{ pendingCommon.desc = e.target.value; });
+document.getElementById('commonSeverity').addEventListener('change', (e)=>{ pendingCommon.severity = e.target.value; });
+
+/* ============ MODAL LIGHTBOX ============ */
+function openLightbox(src, caption){
+  if(!src) return;
+  const img = document.getElementById('lightboxImg');
+  const cap = document.getElementById('lightboxCaption');
+  img.src = src;
+  cap.textContent = caption || '';
+  document.getElementById('lightboxOverlay').classList.add('open');
+}
+window.openLightbox = openLightbox;
+
+function closeLightbox(e){
+  if(e) e.stopPropagation();
+  document.getElementById('lightboxOverlay').classList.remove('open');
+}
+window.closeLightbox = closeLightbox;
+
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape') closeLightbox();
+});
+
+/* ============ META INPUTS ============ */
+['metaBuilding','metaResp','metaDate'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    DATA.meta.building = document.getElementById('metaBuilding').value;
+    DATA.meta.resp = document.getElementById('metaResp').value;
+    DATA.meta.date = document.getElementById('metaDate').value;
+    scheduleSave();
+  });
+});
+
+function renderAll(){
+  renderStats();
+  renderElevation();
+  renderFloorDetail();
+  renderCommonTab();
+}
+
+/* ============ EXPORTAÇÃO PDF FOTOGRÁFICO DE ENGENHARIA ============ */
+async function generateOpenReport(){
+  const btn = document.getElementById('pdfBtn');
+  const openUnits = getOpenIssues();                
+  const openCommon = getOpenCommonAreaIssues();     
+  const totalOpen = openUnits.length + openCommon.length;
+  if(totalOpen===0){
+    alert('Perfeito! Não há apontamentos em aberto no momento. ✓');
+    return;
+  }
+  btn.disabled = true;
+  const originalLabel = btn.textContent;
+  btn.textContent = 'Gerando relatório fotográfico...';
+
+  try{
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit:'pt', format:'a4'});
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const marginX = 50;
+    const marginTop = 56;
+    const marginBottom = 60;
+
+    const brand = [44,126,80];
+    const ink = [22,36,59];
+    const grey = [110,119,134];
+    const warn = [200,132,26];
+    const bad = [194,59,59];
+    const lineGrey = [223,223,223];
+
+    function loadImageDims(src){
+      return new Promise((resolve)=>{
+        if(!src){ resolve(null); return; }
+        const im = new Image();
+        im.onload = ()=> resolve({w: im.naturalWidth || im.width, h: im.naturalHeight || im.height});
+        im.onerror = ()=> resolve(null);
+        im.src = src;
+      });
+    }
+
+    /* CAPA */
+    doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.setTextColor(...brand);
+    doc.text('BE GARDEN', pageW/2, marginTop+10, {align:'center'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(12); doc.setTextColor(...grey);
+    doc.text('Relatório de Engenharia — Não Conformidades e Apontamentos em Aberto', pageW/2, marginTop+30, {align:'center'});
+    doc.setDrawColor(...brand); doc.setLineWidth(1.4);
+    doc.line(marginX, marginTop+44, pageW-marginX, marginTop+44);
+
+    let cy = marginTop + 110;
+    doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...ink);
+    const building = DATA.meta.building || '—';
+    const resp = DATA.meta.resp || '—';
+    const dateGen = new Date().toLocaleDateString('pt-BR');
+    [
+      `Empreendimento de Obra: ${building}`,
+      `Engenheiro / Responsável Vistoria: ${resp}`,
+      `Data de Emissão das Ocorrências: ${dateGen}`,
+      `Volumetria Geral em Aberto: ${totalOpen}  (Unidades Autônomas: ${openUnits.length} · Infraestrutura Áreas Comuns: ${openCommon.length})`
+    ].forEach(line=>{
+      doc.text(line, pageW/2, cy, {align:'center'});
+      cy += 22;
+    });
+
+    const pages = [];
+    openUnits.forEach(({floor, code, issue})=>{
+      pages.push({
+        mainTitle: `Unidade Residencial: Apartamento ${code}`,
+        subTitle: `${formatFloorDisplay(floor)} · Registro interno sequencial #${issue.num}`,
+        severity: issue.severity,
+        desc: issue.desc,
+        img: issue.img
+      });
+    });
+    openCommon.forEach(ci=>{
+      pages.push({
+        mainTitle: `Área Comum Estutural: ${formatFloorDisplay(ci.floor)}`,
+        subTitle: `Ambiente/Local: ${ci.location || 'Geral'} · Registro identificador AC-${ci.num}`,
+        severity: ci.severity,
+        desc: ci.desc,
+        img: ci.img
+      });
+    });
+
+    /* ITERAÇÃO DAS PÁGINAS INDIVIDUAIS */
+    for(let idx=0; idx<pages.length; idx++){
+      const item = pages[idx];
+      doc.addPage();
+      let py = marginTop;
+
+      doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...brand);
+      doc.text('BE GARDEN · CONTROLE DE QUALIDADE', marginX, py);
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...grey);
+      doc.text(`Item Técnico ${idx+1} de ${pages.length}`, pageW-marginX, py, {align:'right'});
+      doc.setDrawColor(...lineGrey); doc.setLineWidth(.7);
+      doc.line(marginX, py+10, pageW-marginX, py+10);
+      py += 46;
+
+      doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...ink);
+      doc.text(item.mainTitle, pageW/2, py, {align:'center'});
+      py += 18;
+
+      doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(...grey);
+      doc.text(item.subTitle, pageW/2, py, {align:'center'});
+      py += 22;
+
+      const sevColor = item.severity==='nao_conforme' ? bad : warn;
+      const sevLabel = item.severity==='nao_conforme' ? 'GRAVIDADE: NÃO CONFORME' : 'GRAVIDADE: ATENÇÃO';
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...sevColor);
+      doc.text(`●  ${sevLabel}`, pageW/2, py, {align:'center'});
+      py += 24;
+
+      doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...ink);
+      const descText = item.desc && item.desc.trim() ? item.desc.trim() : '(Nenhuma observação técnica descrita)';
+      const descLines = doc.splitTextToSize(descText, pageW - marginX*2 - 40);
+      doc.text(descLines, pageW/2, py, {align:'center'});
+      py += descLines.length * 14 + 26;
+
+      if(item.img){
+        const dims = await loadImageDims(item.img);
+        const maxW = pageW - marginX*2;
+        const maxH = pageH - marginBottom - py;
+        if(dims && dims.w && dims.h && maxH > 50){
+          let drawW = maxW;
+          let drawH = drawW * (dims.h/dims.w);
+          if(drawH > maxH){
+            drawH = maxH;
+            drawW = drawH * (dims.w/dims.h);
+          }
+          const drawX = (pageW-drawW)/2;
+          doc.setDrawColor(...lineGrey); doc.setLineWidth(1);
+          doc.rect(drawX-2, py-2, drawW+4, drawH+4);
+          try{ doc.addImage(item.img, 'JPEG', drawX, py, drawW, drawH); }catch(e){}
+        }
+      } else {
+        doc.setFont('helvetica','italic'); doc.setFontSize(10); doc.setTextColor(...grey);
+        doc.text('(Omissão de registro fotográfico para este item)', pageW/2, py+24, {align:'center'});
+      }
+    }
+
+    const totalPages = doc.internal.getNumberOfPages();
+    for(let p=1; p<=totalPages; p++){
+      doc.setPage(p);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...grey);
+      doc.text(`Página ${p} de ${totalPages}`, pageW/2, pageH-30, {align:'center'});
+      doc.text('BE GARDEN · Checklist Digital de Engenharia Reversa', pageW/2, pageH-18, {align:'center'});
+    }
+
+    const fileBuilding = (DATA.meta.building||'apontamentos').replace(/[^a-z0-9]+/gi,'_').toLowerCase();
+    doc.save(`relatorio-vistorias-abertas_${fileBuilding}_${new Date().toISOString().slice(0,10)}.pdf`);
+  }catch(err){
+    alert('Erro fatal ao renderizar relatório com jsPDF.');
+    console.error(err);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+window.generateOpenReport = generateOpenReport;
+
+// loadAll() é chamado pelo script Firebase (no <head>) assim que o SDK
+// terminar de carregar, garantindo que window.__firebaseListen já exista.
+</script>
+</body>
+</html>
