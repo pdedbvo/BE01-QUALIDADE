@@ -21,30 +21,39 @@
     appId: "1:770263059166:web:a0079b92c74ec7f5ebd04f"
   };
 
-  const firebaseApp = initializeApp(firebaseConfig);
-  const db = getFirestore(firebaseApp);
-  const docRef = doc(db, "inspections", "be-garden");
+  try {
+    const firebaseApp = initializeApp(firebaseConfig);
+    const db = getFirestore(firebaseApp);
+    const docRef = doc(db, "inspections", "be-garden");
 
-  // Grava o estado inteiro do checklist no Firestore
-  window.__firebaseSave = async function(dataStr){
-    await setDoc(docRef, { value: dataStr, updatedAt: Date.now() });
-  };
+    // Grava o estado inteiro do checklist no Firestore
+    window.__firebaseSave = async function(dataStr){
+      await setDoc(docRef, { value: dataStr, updatedAt: Date.now() });
+    };
 
-  // Escuta alterações em tempo real (feitas por qualquer pessoa)
-  window.__firebaseListen = function(callback){
-    onSnapshot(docRef, (snap)=>{
-      const raw = snap.exists() ? snap.data().value : null;
-      callback(raw);
-    }, (err)=>{
-      console.error('Erro ao sincronizar com o Firestore:', err);
-      const txt = document.getElementById('saveText');
-      if(txt) txt.textContent = "erro de sincronização";
-    });
-  };
+    // Escuta alterações em tempo real (feitas por qualquer pessoa)
+    window.__firebaseListen = function(callback){
+      onSnapshot(docRef, (snap)=>{
+        const raw = snap.exists() ? snap.data().value : null;
+        callback(raw);
+      }, (err)=>{
+        console.error('Erro ao sincronizar com o Firestore:', err);
+        const txt = document.getElementById('saveText');
+        if(txt) txt.textContent = "erro de sincronização";
+      });
+    };
 
-  // O script principal (no fim do body) já terá definido window.loadAll
-  // nesse ponto, pois scripts do tipo module sempre executam após o parsing.
-  if(window.loadAll){ window.loadAll(); }
+    // Notifica o script principal que o Firebase está pronto.
+    // Se o script principal já rodou (loadAll já foi chamado), ele expõe
+    // window.__onFirebaseReady para que possamos "plugar" a sincronização.
+    if (typeof window.__onFirebaseReady === 'function') {
+      window.__onFirebaseReady();
+    } else {
+      window.__firebaseReady = true;
+    }
+  } catch(err) {
+    console.error('Falha ao inicializar Firebase (o app continuará funcionando localmente):', err);
+  }
 </script>
 <style>
   :root{
@@ -422,6 +431,132 @@
 
   ::-webkit-scrollbar{width:9px; height:9px;}
   ::-webkit-scrollbar-thumb{background:var(--line); border-radius:5px;}
+
+  /* Alternância de texto do botão PDF entre desktop/mobile */
+  .pdf-btn-full { display: inline; }
+  .pdf-btn-short { display: none; }
+
+  /* ============================================================
+     RESPONSIVO — otimização para uso em celular na obra
+     ============================================================ */
+  @media (max-width: 700px) {
+    body { font-size: 14px; }
+
+    /* Header mais compacto */
+    header { padding: 14px 14px 12px; }
+    header h1 { font-size: 15px; }
+    .brand-mark { font-size: 22px; }
+    .brand-divider { display: none; }
+    .header-top { gap: 10px; }
+    .eyebrow.on-light { font-size: 9.5px; }
+
+    /* Meta-bar: cada campo em linha própria (evita overflow) */
+    .meta-bar { gap: 10px; margin-top: 12px; flex-direction: column; align-items: stretch; }
+    .meta-field { width: 100%; }
+    .meta-field input { min-width: 0; width: 100%; padding: 10px 10px; font-size: 15px; }
+
+    /* Botão PDF em largura total, texto encurtado via CSS */
+    .header-actions { flex-direction: column; align-items: stretch; }
+    .btn-pdf { width: 100%; justify-content: center; padding: 13px 14px; font-size: 12px; }
+    .pdf-btn-full { display: none; }
+    .pdf-btn-short { display: inline; }
+    .open-count { justify-content: center; }
+
+    /* Wrap sem padding lateral gigante */
+    .wrap { padding: 16px 12px 60px; }
+
+    /* Tabs: dividem largura igualmente */
+    .tabs-bar { gap: 4px; }
+    .tab-btn { flex: 1; padding: 12px 8px; font-size: 11px; justify-content: center; }
+
+    /* Stats: 2 colunas ao invés de 4 (cards legíveis) */
+    .stats-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat-num { font-size: 26px; }
+    .stat-label { font-size: 10px; }
+
+    /* Painel */
+    .panel-head { padding: 11px 12px; }
+    .panel-head h2 { font-size: 16px; }
+    .panel-body { padding: 12px; }
+
+    /* Elevação: colunas mais estreitas */
+    .floor-row { grid-template-columns: 52px 1fr 44px; gap: 6px; padding: 6px 4px; }
+    .floor-num { font-size: 10.5px; }
+    .floor-pct { font-size: 10.5px; }
+    .gap-row { padding-left: 52px; }
+
+    /* Legenda: 2 colunas */
+    .legend { gap: 8px 12px; }
+    .legend-item { font-size: 11px; }
+
+    /* Formulário de registro: tudo em coluna, inputs largos */
+    .reg-grid { flex-direction: column; gap: 8px; }
+    .reg-desc, .reg-severity, .reg-select, .reg-text-input {
+      flex: 1 1 100%; min-width: 0; width: 100%; font-size: 15px; padding: 10px 10px;
+    }
+    .reg-desc { min-height: 80px; }
+    .reg-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+    .btn-register { margin-left: 0; width: 100%; padding: 12px 16px; font-size: 13px; }
+    .reg-photo-cell { justify-content: space-between; width: 100%; }
+
+    /* Cards de apartamento: cabeçalho grande para toque */
+    .apt-card-head { padding: 12px; gap: 8px; }
+    .apt-code { font-size: 14px; }
+    .apt-status-badge { font-size: 11px; padding: 4px 10px; }
+    .apt-issue-count { font-size: 11px; }
+    .apt-card-body { padding: 12px; }
+
+    /* Botões: áreas de toque maiores (mínimo ~44px de altura) */
+    .btn { padding: 10px 14px; font-size: 12px; }
+    .btn-done, .btn-undo, .btn-save-issue { padding: 10px 14px; font-size: 12px; }
+    .img-btn { padding: 8px 10px; font-size: 11px; }
+
+    /* Cards de apontamento */
+    .issue-card { padding: 12px; }
+    .issue-card-head { gap: 6px; }
+    .sev-badge { font-size: 10.5px; padding: 4px 10px; }
+    .issue-id { font-size: 12px; padding: 3px 8px; }
+    .issue-desc-text { font-size: 14px; }
+
+    /* Fotos: fotos maiores para melhor visualização */
+    .issue-photos { gap: 12px; }
+    .img-preview { width: 100px; height: 74px; }
+    .reg-photo-cell .img-preview { width: 60px; height: 44px; }
+
+    /* Lightbox mais compacto */
+    .lightbox-overlay { padding: 12px; }
+    .lightbox-close { top: 12px; right: 12px; width: 44px; height: 44px; }
+
+    /* Progresso: números maiores */
+    .progress-card .top .mono { font-size: 13px; }
+
+    /* Remove hover states que geram flicker no touch */
+    .btn:hover, .btn-pdf:hover, .btn-register:hover,
+    .btn-done:hover, .btn-undo:hover, .img-btn:hover,
+    .tab-btn:hover, .floor-row:hover, .apt-card-head:hover {
+      background: revert;
+    }
+  }
+
+  /* Celulares muito pequenos (< 380px) */
+  @media (max-width: 380px) {
+    .brand-mark { font-size: 19px; }
+    .stats-row { grid-template-columns: 1fr; }
+    .stat-num { font-size: 24px; }
+    .tab-btn { padding: 10px 6px; font-size: 10.5px; }
+    .tab-badge { font-size: 9px; padding: 1px 6px; }
+    .wrap { padding: 14px 10px 50px; }
+    header { padding: 12px 12px 10px; }
+    .floor-row { grid-template-columns: 46px 1fr 40px; gap: 5px; }
+    .gap-row { padding-left: 46px; }
+  }
+
+  /* Prevenir zoom automático no iOS ao focar em input */
+  @media (max-width: 700px) {
+    input[type="text"], input[type="date"], textarea, select {
+      font-size: 16px !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -453,7 +588,7 @@
     </div>
   </div>
   <div class="header-actions">
-    <button class="btn-pdf" id="pdfBtn" onclick="generateOpenReport()">📄 Gerar relatório PDF — apontamentos em aberto</button>
+    <button class="btn-pdf" id="pdfBtn" onclick="generateOpenReport()">📄 <span class="pdf-btn-full">Gerar relatório PDF — apontamentos em aberto</span><span class="pdf-btn-short">Gerar PDF de apontamentos</span></button>
     <span class="open-count" id="openCount">0 apontamentos em aberto</span>
   </div>
 </header>
@@ -709,8 +844,8 @@ function escapeHtml(str){
   return d.innerHTML;
 }
 
-/* ============ STORAGE (Firebase Firestore) ============ */
-let lastSentData = null; // usado para ignorar o "eco" da nossa própria gravação
+/* ============ STORAGE (Firebase Firestore em tempo real) ============ */
+let lastSentData = null; // ignora o "eco" da nossa própria gravação no listener
 
 function applyIncomingData(raw){
   try{
@@ -726,19 +861,34 @@ function applyIncomingData(raw){
   renderAll();
 }
 
-function loadAll(){
-  pendingCommon.floor = ALL_FLOOR_SLOTS[0];
+function connectFirebase(){
+  if(!window.__firebaseListen) return;
   window.__firebaseListen((raw)=>{
-    // Se os dados recebidos são idênticos ao que acabamos de enviar, é o
-    // eco da nossa própria gravação — a tela já está atualizada, então
-    // pulamos o re-render (evita resetar o cursor em campos de texto).
-    if(raw === lastSentData) return;
+    if(raw === lastSentData) return; // eco da nossa própria gravação
     applyIncomingData(raw);
     const txt = document.getElementById('saveText');
     if(txt) txt.textContent = "sincronizado";
   });
 }
-window.loadAll = loadAll;
+
+function loadAll(){
+  // 1) Renderiza imediatamente com dados vazios (garante que a UI aparece
+  //    mesmo se o Firebase demorar ou falhar).
+  migrate();
+  document.getElementById('metaBuilding').value = DATA.meta.building || "";
+  document.getElementById('metaResp').value = DATA.meta.resp || "";
+  document.getElementById('metaDate').value = DATA.meta.date || "";
+  pendingCommon.floor = ALL_FLOOR_SLOTS[0];
+  renderAll();
+
+  // 2) Conecta ao Firebase (o módulo pode ainda estar carregando).
+  if(window.__firebaseReady){
+    connectFirebase();
+  } else {
+    // O <script type="module"> nos avisará quando terminar de inicializar.
+    window.__onFirebaseReady = connectFirebase;
+  }
+}
 
 function scheduleSave(immediate){
   const dot = document.getElementById('saveDot');
@@ -748,11 +898,18 @@ function scheduleSave(immediate){
   const doSave = async ()=>{
     try{
       const serialized = JSON.stringify(DATA);
-      lastSentData = serialized;
-      await window.__firebaseSave(serialized);
-      dot.classList.remove('saving'); txt.textContent = "sincronizado";
+      if(window.__firebaseSave){
+        lastSentData = serialized;
+        await window.__firebaseSave(serialized);
+        dot.classList.remove('saving'); txt.textContent = "sincronizado";
+      } else {
+        // Firebase ainda não carregou (ou falhou). Mantém indicador de
+        // "não sincronizado" para o usuário saber que edições locais não
+        // estão sendo salvas ainda.
+        dot.classList.remove('saving'); txt.textContent = "aguardando conexão...";
+      }
     }catch(e){
-      txt.textContent = "erro ao salvar";
+      dot.classList.remove('saving'); txt.textContent = "erro ao salvar";
       console.error('Erro ao salvar no Firestore:', e);
     }
   };
@@ -1668,8 +1825,7 @@ async function generateOpenReport(){
 }
 window.generateOpenReport = generateOpenReport;
 
-// loadAll() é chamado pelo script Firebase (no <head>) assim que o SDK
-// terminar de carregar, garantindo que window.__firebaseListen já exista.
+loadAll();
 </script>
 </body>
 </html>
